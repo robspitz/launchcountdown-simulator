@@ -24,6 +24,18 @@ export const TYPE_LABEL: Record<LaunchType, string> = {
   web3: "Web3 protocol / token",
 };
 
+export const BUDGET_LABEL: Record<Setup["budget"], string> = {
+  bootstrapped: "Bootstrapped",
+  modest: "Modest budget",
+  funded: "Well-funded",
+};
+
+export const AUDIENCE_LABEL: Record<Setup["audience"], string> = {
+  none: "No audience",
+  small: "Small audience",
+  established: "Established audience",
+};
+
 /** Small deterministic random number generator, so a play can be replayed in tests. */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -55,6 +67,19 @@ function sumEffects(list: Effects[]): Effects {
     }
   }
   return total;
+}
+
+/** "Surprise me": every setup answer picked from the seed. */
+export function randomSetup(seed: number): Setup {
+  const rng = mulberry32(seed);
+  const pick = <T>(items: readonly [T, ...T[]]): T =>
+    items[Math.floor(rng() * items.length)] ?? items[0];
+  return {
+    type: pick(["saas", "ai", "web3"] as const),
+    weeks: pick([4, 6, 8] as const),
+    budget: pick(["bootstrapped", "modest", "funded"] as const),
+    audience: pick(["none", "small", "established"] as const),
+  };
 }
 
 /** Budget band and starting audience decide where every meter starts. */
@@ -171,6 +196,15 @@ export function buildDeck(setup: Setup, rng: () => number): string[] {
   return [...ordered, launch.id, after.id];
 }
 
+/** A consequence of an earlier choice, waiting for its week. */
+export interface Delayed {
+  eventId: string;
+  choiceId: string;
+  dueRound: number;
+  text: string;
+  effects: Effects;
+}
+
 export interface Turn {
   eventId: string;
   choiceId: string;
@@ -179,6 +213,8 @@ export interface Turn {
   /** What the choice itself did, cost included. */
   applied: Effects;
   entryHit?: Effects;
+  /** Earlier choices that caught up with the player as this round opened. */
+  delayed?: Delayed[];
   brokeHit?: { text: string; effects: Effects };
   comeback?: { taskId: string; title: string; text: string; effects: Effects };
   outcome: string;
@@ -196,6 +232,7 @@ export interface Play {
   deck: string[];
   round: number;
   history: Turn[];
+  pending: Delayed[];
 }
 
 /** Ticked checklist items give a small head start. */
@@ -223,6 +260,7 @@ export function createPlay(setup: Setup, ticked: readonly string[], seed: number
     deck: buildDeck(setup, mulberry32(seed)),
     round: 0,
     history: [],
+    pending: [],
   };
 }
 
@@ -254,15 +292,22 @@ export function isShielded(play: Play, event: GameEvent): boolean | null {
   return play.ticked.includes(event.shield.task);
 }
 
-/** The budget you have left after the event's opening hit decides what you can afford. */
+/** Earlier choices whose delayed consequence lands as this round opens. */
+export function dueNow(play: Play): Delayed[] {
+  return play.pending.filter((item) => item.dueRound <= play.round);
+}
+
+/** The budget you have left after the round's opening hits decides what you can afford. */
 function entryState(play: Play, event: GameEvent) {
   const shielded = isShielded(play, event);
   const entryHit = shielded === false ? event.shield?.skippedHit : undefined;
   const broke = event.broke && play.meters.budget < event.broke.below ? event.broke : undefined;
+  const delayed = dueNow(play);
   let meters = play.meters;
+  for (const item of delayed) meters = applyEffects(meters, item.effects);
   if (entryHit) meters = applyEffects(meters, entryHit);
   if (broke) meters = applyEffects(meters, broke.effects);
-  return { shielded, entryHit, broke, meters };
+  return { shielded, entryHit, broke, delayed, meters };
 }
 
 export function choiceViews(play: Play, event: GameEvent): ChoiceView[] {
@@ -304,7 +349,7 @@ function pickComeback(play: Play, rng: () => number): Turn["comeback"] {
 export function choose(play: Play, choiceId: string): Play {
   const event = currentEvent(play);
   if (!event) throw new Error("The play is already over");
-  const { shielded, entryHit, broke, meters: entered } = entryState(play, event);
+  const { shielded, entryHit, broke, delayed, meters: entered } = entryState(play, event);
   const view = choiceViews(play, event).find((v) => v.choice.id === choiceId);
   if (!view) throw new Error(`Unknown choice: ${choiceId}`);
   if (!view.affordable) throw new Error("You can't afford that choice");
@@ -325,8 +370,22 @@ export function choose(play: Play, choiceId: string): Play {
     before: play.meters,
     after: meters,
     ...(entryHit ? { entryHit } : {}),
+    ...(delayed.length > 0 ? { delayed } : {}),
     ...(broke ? { brokeHit: { text: broke.text, effects: broke.effects } } : {}),
     ...(comeback ? { comeback } : {}),
   };
-  return { ...play, meters, round: play.round + 1, history: [...play.history, turn] };
+  // A delayed consequence needs a later round to land in; the last one is the month after launch.
+  const pending = play.pending.filter((item) => item.dueRound > play.round);
+  const last = play.deck.length - 1;
+  const later = view.choice.later;
+  if (later && play.round < last) {
+    pending.push({
+      eventId: event.id,
+      choiceId,
+      dueRound: Math.min(play.round + later.after, last),
+      text: later.text,
+      effects: later.effects,
+    });
+  }
+  return { ...play, meters, pending, round: play.round + 1, history: [...play.history, turn] };
 }

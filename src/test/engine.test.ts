@@ -6,12 +6,21 @@ import {
   createPlay,
   currentEvent,
   isOver,
+  randomSetup,
   startingMeters,
   type Play,
 } from "@/game/engine";
 import { EVENTS, eventsFor } from "@/game/events";
 import { TASK_DETAILS, buildPlaybook, defaultLaunchDate } from "@/game/playbook";
+import {
+  CAREFUL_CHOICES,
+  COMMUNITY_CHOICES,
+  PERSONALITIES,
+  PIVOT_CHOICES,
+  type PersonalityId,
+} from "@/game/personality";
 import { CLOSING_LINE, ROBS_RULES, buildReport } from "@/game/report";
+import { challengeText, gameLink, resultsText } from "@/game/share";
 import { TASKS, tasksFor } from "@/game/tasks";
 import type { Setup } from "@/game/types";
 
@@ -251,5 +260,213 @@ describe("GTM launch playbook", () => {
     expect(book.cta.heading).toBe("Planning a real launch? Talk to Rob");
     expect(book.cta.href).toContain("https://robspitz.com/?utm_source=launch-countdown");
     expect(book.cta.href).toContain("utm_campaign=playbook-pdf");
+  });
+});
+
+/** Plays to the end, picking with `pick` from the choices the player can afford. */
+function playOut(
+  setup: Setup,
+  ticked: string[],
+  seed: number,
+  pick: (views: ReturnType<typeof choiceViews>) => string,
+): Play {
+  let play = createPlay(setup, ticked, seed);
+  while (!isOver(play)) {
+    play = choose(play, pick(choiceViews(play, currentEvent(play)!).filter((v) => v.affordable)));
+  }
+  return play;
+}
+const smartest = (views: ReturnType<typeof choiceViews>) =>
+  [...views].sort((a, b) => a.choice.rank - b.choice.rank)[0]!.choice.id;
+const priciest = (views: ReturnType<typeof choiceViews>) =>
+  [...views].sort((a, b) => b.cost - a.cost)[0]!.choice.id;
+const loudest = (views: ReturnType<typeof choiceViews>) =>
+  [...views].sort((a, b) => (b.effects.hype ?? 0) - (a.effects.hype ?? 0))[0]!.choice.id;
+
+describe("surprise me", () => {
+  it("randomises launch type, countdown, budget and starting audience from the seed", () => {
+    expect(randomSetup(123)).toEqual(randomSetup(123));
+    const seen = { type: new Set(), weeks: new Set(), budget: new Set(), audience: new Set() };
+    for (let seed = 1; seed <= 200; seed++) {
+      const setup = randomSetup(seed);
+      seen.type.add(setup.type);
+      seen.weeks.add(setup.weeks);
+      seen.budget.add(setup.budget);
+      seen.audience.add(setup.audience);
+    }
+    expect([...seen.weeks].sort()).toEqual([4, 6, 8]);
+    expect(seen.type.size).toBe(3);
+    expect(seen.budget.size).toBe(3);
+    expect(seen.audience.size).toBe(3);
+  });
+});
+
+describe("delayed consequences", () => {
+  it("hiring the agency early leaves less budget two weeks later, with a note saying why", () => {
+    const start = { ...createPlay(web3, [], 1), deck: ["small-team", "founder-thread", "localising", "day-31"] };
+    const hired = choose(choose(start, "agency"), "edit");
+    const doers = choose(choose(start, "doers"), "edit");
+    expect(hired.history[1]?.delayed).toBeUndefined();
+    const hiredBefore = hired.meters.budget;
+    const doersBefore = doers.meters.budget;
+    const hiredAfter = choose(hired, "english");
+    const doersAfter = choose(doers, "english");
+    expect(hiredAfter.history[2]?.delayed?.[0]?.text).toMatch(/second invoice/);
+    expect(hiredBefore - hiredAfter.meters.budget).toBe(6);
+    expect(doersAfter.history[2]?.delayed).toBeUndefined();
+    expect(doersBefore - doersAfter.meters.budget).toBe(0);
+    expect(hiredAfter.pending).toEqual([]);
+  });
+
+  it("leaving the testnet quiet costs trust later", () => {
+    const start = { ...createPlay(web3, ["community"], 1), deck: ["quiet-testnet", "founder-thread", "localising", "day-31"] };
+    const waited = choose(choose(choose(start, "wait"), "edit"), "english");
+    const built = choose(choose(choose(start, "app"), "edit"), "english");
+    expect(waited.history[2]?.delayed?.[0]?.effects).toEqual({ trust: -5 });
+    expect(built.history[2]?.delayed).toBeUndefined();
+  });
+
+  it("still lands when the game ends sooner than the delay", () => {
+    const done = choose(choose(playAt("small-team", web3, []), "agency"), "scrappy");
+    expect(done.history[1]?.delayed).toHaveLength(1);
+  });
+});
+
+describe("report card detail", () => {
+  it("scores the launch out of 100 and each meter out of 100", () => {
+    const report = buildReport(playOut(web3, [], 7, smartest));
+    expect(report.score).toBeGreaterThanOrEqual(0);
+    expect(report.score).toBeLessThanOrEqual(100);
+    for (const meter of report.meters) {
+      expect(meter.value).toBeGreaterThanOrEqual(0);
+      expect(meter.value).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("counts budget spent without payoff as money wasted", () => {
+    // The agency costs 25 and is the call Rob wouldn't make; its late invoice wastes 6 more.
+    const agency = buildReport(choose(choose(playAt("small-team", web3, []), "agency"), "scrappy"));
+    expect(agency.wasted.total).toBe(31);
+    expect(agency.wasted.percent).toBe(Math.round((31 / 55) * 100));
+    // The small team costs 6 and pays off.
+    const doers = buildReport(choose(choose(playAt("small-team", web3, []), "doers"), "scrappy"));
+    expect(doers.wasted.total).toBe(0);
+  });
+
+  it("counts budget lost to skipped prep as money wasted", () => {
+    const before = playAt("vanishing-kol", web3, []);
+    const after = choose(before, "chase");
+    const lost = before.meters.budget - after.meters.budget;
+    expect(lost).toBeGreaterThan(0);
+    expect(buildReport(choose(after, "scrappy")).wasted.total).toBe(lost);
+  });
+});
+
+describe("launch personality", () => {
+  it("is the same every time for the same play", () => {
+    const a = buildReport(playOut(web3, [], 11, loudest)).personality;
+    const b = buildReport(playOut(web3, [], 11, loudest)).personality;
+    expect(a).toEqual(b);
+  });
+
+  it("only reads choices that exist in the game", () => {
+    const real = new Set(EVENTS.flatMap((e) => e.choices.map((c) => `${e.id}:${c.id}`)));
+    for (const key of [...PIVOT_CHOICES, ...CAREFUL_CHOICES, ...COMMUNITY_CHOICES]) {
+      expect(real.has(key), key).toBe(true);
+    }
+  });
+
+  it("gives every type a name, a line on how they played and a line of advice", () => {
+    expect(Object.values(PERSONALITIES).map((p) => p.name).sort()).toEqual(
+      [
+        "The Scrappy Survivor",
+        "The Hype Merchant",
+        "The Spreadsheet Warrior",
+        "The Community Whisperer",
+        "The Budget Burner",
+        "The Perfectionist",
+        "The Accidental Genius",
+        "The Serial Pivotter",
+      ].sort(),
+    );
+    for (const p of Object.values(PERSONALITIES)) {
+      expect(p.line.length).toBeGreaterThan(20);
+      expect(p.advice.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("chasing hype over trust makes you The Hype Merchant", () => {
+    const play = playOut({ ...web3, budget: "bootstrapped" }, [], 5, loudest);
+    expect(play.meters.hype).toBeGreaterThan(play.meters.trust);
+    expect(buildReport(play).personality.id).toBe("hype");
+  });
+
+  it("a full checklist and smart calls make you The Spreadsheet Warrior", () => {
+    const all = tasksFor("saas").map((t) => t.id);
+    const ids = [1, 2, 3, 4, 5, 6].map(
+      (seed) => buildReport(playOut({ ...web3, type: "saas" }, all, seed, smartest)).personality.id,
+    );
+    expect(ids).toContain("spreadsheet");
+    expect(ids).not.toContain("accidental");
+  });
+
+  it("going in blind and still earning a B or better makes you The Accidental Genius", () => {
+    let found = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const report = buildReport(playOut({ ...web3, audience: "established" }, [], seed, smartest));
+      if (report.personality.id === "accidental") {
+        found++;
+        expect(report.prepTicked).toBe(0);
+        expect(["A", "B"]).toContain(report.overall);
+      }
+    }
+    expect(found).toBeGreaterThan(0);
+  });
+
+  it("paying for everything makes you The Budget Burner", () => {
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8].map(
+      (seed) => buildReport(playOut({ ...web3, weeks: 8, budget: "funded" }, [], seed, priciest)).personality.id,
+    );
+    expect(ids).toContain("burner");
+  });
+
+  it("every personality can be reached by playing", () => {
+    const seen = new Set<PersonalityId>();
+    const cheapest = (views: ReturnType<typeof choiceViews>) =>
+      [...views].sort((a, b) => a.cost - b.cost)[0]!.choice.id;
+    for (const type of ["saas", "ai", "web3"] as const) {
+      for (const budget of ["bootstrapped", "funded"] as const) {
+        for (const ticked of [[], tasksFor(type).map((t) => t.id)]) {
+          for (let seed = 1; seed <= 12; seed++) {
+            for (const pick of [smartest, priciest, loudest, cheapest]) {
+              const setup: Setup = { type, weeks: 8, budget, audience: "small" };
+              seen.add(buildReport(playOut(setup, ticked, seed, pick)).personality.id);
+            }
+          }
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(Object.keys(PERSONALITIES).sort());
+  });
+});
+
+describe("sharing", () => {
+  const play = playOut(web3, [], 7, smartest);
+  const report = buildReport(play);
+
+  it("copies a short summary with the personality, the score and a challenge line", () => {
+    const text = resultsText(report, play, gameLink("https://example.com/", "results"));
+    expect(text).toContain(report.personality.name);
+    expect(text).toContain(`${report.score}/100`);
+    expect(text).toContain(`Beat ${report.score}: https://example.com/?utm_source=results&utm_medium=share`);
+    expect(text.split("\n").length).toBeLessThanOrEqual(5);
+  });
+
+  it("invites a colleague to beat the score, with a link back to the game", () => {
+    expect(challengeText(report)).toContain(`${report.score}/100`);
+    expect(challengeText(report)).toMatch(/beat my score/);
+    expect(gameLink("https://example.com", "challenge")).toBe(
+      "https://example.com/?utm_source=challenge&utm_medium=share",
+    );
   });
 });

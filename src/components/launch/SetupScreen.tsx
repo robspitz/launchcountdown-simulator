@@ -1,8 +1,8 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Shuffle } from "lucide-react";
 import { BONUS_METER, startingMeters } from "@/game/engine";
 import type { AudienceBand, BudgetBand, LaunchType, Setup, Weeks } from "@/game/types";
 import { cn } from "@/lib/utils";
-import { Eyebrow, MeterRow, type MeterLabels } from "./ui";
+import { Eyebrow, MeterRow, RobLink, type MeterLabels } from "./ui";
 
 interface Option<T> {
   value: T;
@@ -47,7 +47,7 @@ function Group<T extends string | number>({
   return (
     <fieldset>
       <legend className="chain-label text-muted-foreground">{legend}</legend>
-      <div className={cn("mt-3 grid gap-2", columns)}>
+      <div className={cn("mt-3 grid auto-rows-fr gap-2", columns)}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -57,7 +57,7 @@ function Group<T extends string | number>({
               aria-pressed={selected}
               onClick={() => onChange(option.value)}
               className={cn(
-                "min-h-14 rounded-md border px-4 py-3 text-left transition-colors",
+                "flex h-full min-h-14 flex-col justify-start rounded-md border px-4 py-3 text-left transition-colors",
                 selected
                   ? "border-primary bg-primary/10 shadow-[inset_0_0_0_1px_var(--primary)]"
                   : "border-border bg-card hover:border-foreground/40",
@@ -77,10 +77,13 @@ export function SetupScreen({
   setup,
   onChange,
   onContinue,
+  onSurprise,
 }: {
   setup: Setup;
   onChange: (setup: Setup) => void;
   onContinue: () => void;
+  /** Randomises all four answers and goes straight into the game. */
+  onSurprise: () => void;
 }) {
   const labels: MeterLabels = {
     hype: "Hype",
@@ -99,6 +102,29 @@ export function SetupScreen({
         Get a week-by-week countdown checklist for your launch, then run it through a simulation of
         everything that goes wrong on real ones. It takes about five minutes. You get a report card.
       </p>
+      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
+        Built by{" "}
+        <RobLink
+          placement="setup-credibility"
+          completed={false}
+          className="underline decoration-primary/50 underline-offset-4 hover:text-primary"
+        >
+          Rob Spitz
+        </RobLink>
+        , Head of Marketing behind launches including RealFi ($5.6M deposited in month one) and
+        Amulet (community grown from zero to a 150k+ peak).
+      </p>
+
+      <div className="mt-7 grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-4">
+        <button type="button" className="btn-primary w-full sm:w-auto" onClick={onSurprise}>
+          <Shuffle className="size-4" aria-hidden="true" />
+          Surprise me – just start
+        </button>
+        <p className="text-sm text-muted-foreground">
+          A random launch, a random budget and no prep. The four questions below are for people
+          who like control.
+        </p>
+      </div>
 
       <div className="mt-10 space-y-8">
         <Group

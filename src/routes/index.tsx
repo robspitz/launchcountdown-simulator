@@ -5,16 +5,17 @@ import { PlanScreen } from "@/components/launch/PlanScreen";
 import { SetupScreen } from "@/components/launch/SetupScreen";
 import { SimScreen } from "@/components/launch/SimScreen";
 import { RobLink } from "@/components/launch/ui";
-import { createPlay, type Play } from "@/game/engine";
+import { createPlay, randomSetup, type Play } from "@/game/engine";
 import { defaultLaunchDate } from "@/game/playbook";
 import { buildReport } from "@/game/report";
 import type { Setup } from "@/game/types";
 import { getSiteOrigin } from "@/lib/site.functions";
 import ogImage from "@/assets/launch-countdown-og.png.asset.json";
 
-const TITLE = "Launch Countdown, by Rob Spitz";
+const TITLE = "Launch Countdown - Plan the launch. Then try to survive it.";
+// The setup screen's subheading.
 const DESCRIPTION =
-  "Plan a launch week by week, then run it through a simulation of everything that goes wrong on real ones. A launch checklist planner with a game inside, by Rob Spitz.";
+  "Get a week-by-week countdown checklist for your launch, then run it through a simulation of everything that goes wrong on real ones. It takes about five minutes. You get a report card.";
 
 export const Route = createFileRoute("/")({
   loader: () => getSiteOrigin(),
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/")({
         { property: "og:title", content: TITLE },
         { property: "og:description", content: DESCRIPTION },
         { property: "og:type", content: "website" },
+        { property: "og:site_name", content: "Launch Countdown, by Rob Spitz" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: TITLE },
         { name: "twitter:description", content: DESCRIPTION },
@@ -35,6 +37,7 @@ export const Route = createFileRoute("/")({
               { property: "og:image", content: image },
               { property: "og:image:width", content: "1200" },
               { property: "og:image:height", content: "630" },
+              { property: "og:image:alt", content: TITLE },
               { name: "twitter:image", content: image },
             ]
           : []),
@@ -72,6 +75,18 @@ function Index() {
   const run = (next: "picks" | "blind") => {
     setMode(next);
     setPlay(createPlay(setup, next === "picks" ? ticked : [], Date.now()));
+    setPhase("sim");
+  };
+
+  const surprise = () => {
+    const seed = Date.now();
+    const drawn = randomSetup(seed);
+    setSetup(drawn);
+    // Ticks belong to the launch they were made for.
+    setTicked([]);
+    setToday(new Date().toLocaleDateString("en-CA"));
+    setMode("blind");
+    setPlay(createPlay(drawn, [], seed));
     setPhase("sim");
   };
 
@@ -122,7 +137,7 @@ function Index() {
 
       <main className="mx-auto max-w-2xl px-5 pb-16 pt-24">
         {phase === "setup" && (
-          <SetupScreen setup={setup} onChange={setSetup} onContinue={() => {
+          <SetupScreen setup={setup} onChange={setSetup} onSurprise={surprise} onContinue={() => {
               setToday(new Date().toLocaleDateString("en-CA"));
               setPhase("plan");
             }} />

@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CircleAlert, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowRight, CircleAlert, History, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import {
+  AUDIENCE_LABEL,
   BONUS_METER,
+  BUDGET_LABEL,
+  TYPE_LABEL,
   choiceViews,
+  dueNow,
   choose,
   currentEvent,
   isOver,
@@ -54,6 +58,7 @@ export function SimScreen({
   const views = resolved ? [] : choiceViews(play, event);
   const brokeNow = !resolved && event.broke && play.meters.budget < event.broke.below;
   const broke = resolved?.brokeHit ?? (brokeNow ? event.broke : undefined);
+  const delayed = resolved ? (resolved.delayed ?? []) : dueNow(play);
   const picked = resolved ? event.choices.find((c) => c.id === resolved.choiceId) : undefined;
 
   const nextLabel = isOver(play)
@@ -89,6 +94,10 @@ export function SimScreen({
 
         {round === 0 && !resolved && (
           <div className="mt-5 rounded-md border border-border bg-card p-4 text-sm">
+            <p className="mb-2 font-mono text-xs uppercase tracking-wider text-primary">
+              {TYPE_LABEL[play.setup.type]} · {weeks} weeks · {BUDGET_LABEL[play.setup.budget]} ·{" "}
+              {AUDIENCE_LABEL[play.setup.audience]}
+            </p>
             {play.ticked.length === 0 ? (
               <p className="text-muted-foreground">
                 <span className="font-medium text-foreground">Going in blind.</span> No prep, no
@@ -139,6 +148,22 @@ export function SimScreen({
             </div>
           </div>
         )}
+
+        {delayed.map((item) => (
+          <div
+            key={`${item.eventId}-${item.choiceId}`}
+            className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-md border border-warn/40 bg-warn/5 p-4 text-sm"
+          >
+            <History className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
+            <div className="min-w-0 space-y-2">
+              <p className="leading-relaxed">
+                <span className="font-medium">An earlier call catches up with you. </span>
+                {item.text}
+              </p>
+              <EffectChips effects={item.effects} labels={labels} />
+            </div>
+          </div>
+        ))}
 
         {broke && (
           <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">

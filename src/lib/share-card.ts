@@ -14,20 +14,12 @@ const DISPLAY = "Sora, ui-sans-serif, system-ui, sans-serif";
 const MONO = "'IBM Plex Mono', ui-monospace, monospace";
 const SANS = "'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif";
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(next).width > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
+/** Shortens text with an ellipsis until it fits on one line. */
+function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
 }
 
 function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, gap: number) {
@@ -89,57 +81,78 @@ export async function drawShareCard(report: Report, play: Play): Promise<HTMLCan
   const meta = `${TYPE_LABEL[play.setup.type]} · ${play.setup.weeks} weeks`.toUpperCase();
   spaced(ctx, meta, pad, 132, 2.6);
 
-  // Overall grade
+  // Overall grade and score
+  const box = 132;
   ctx.strokeStyle = PINK;
   ctx.lineWidth = 3;
-  ctx.strokeRect(width - pad - 150, 64, 150, 150);
+  ctx.strokeRect(width - pad - box, 60, box, box);
   ctx.fillStyle = PINK;
-  ctx.font = `800 110px ${DISPLAY}`;
+  ctx.font = `800 96px ${DISPLAY}`;
   ctx.textAlign = "center";
-  ctx.fillText(report.overall, width - pad - 75, 180);
+  ctx.fillText(report.overall, width - pad - box / 2, 160);
+  ctx.fillStyle = PAPER;
+  ctx.font = `500 22px ${MONO}`;
+  ctx.fillText(`${report.score}/100`, width - pad - box / 2, 226);
   ctx.textAlign = "left";
 
-  // Verdict
+  // Personality, then the verdict
+  const textWidth = width - pad * 2 - box - 40;
   ctx.fillStyle = PAPER;
-  let size = 76;
-  let lines: string[] = [];
-  for (; size >= 48; size -= 4) {
+  let size = 68;
+  for (; size > 40; size -= 2) {
     ctx.font = `700 ${size}px ${DISPLAY}`;
-    lines = wrap(ctx, report.title, width - pad * 2 - 200);
-    if (lines.length <= 2) break;
+    if (ctx.measureText(report.personality.name).width <= textWidth) break;
   }
-  let y = 250;
-  for (const line of lines) {
-    ctx.fillText(line, pad, y);
-    y += size * 1.08;
-  }
+  ctx.fillText(report.personality.name, pad, 214);
+  ctx.fillStyle = MUTED;
+  ctx.font = `400 26px ${SANS}`;
+  ctx.fillText(fit(ctx, `Verdict: ${report.title}`, textWidth), pad, 260);
 
-  // Meter grades
-  const top = 410;
+  // Meter grades and scores
+  const top = 296;
   const gap = 16;
   const tile = (width - pad * 2 - gap * 4) / 5;
   report.meters.forEach((meter, index) => {
     const x = pad + index * (tile + gap);
     ctx.fillStyle = "rgba(255,255,255,0.04)";
-    ctx.fillRect(x, top, tile, 118);
+    ctx.fillRect(x, top, tile, 104);
     ctx.strokeStyle = "rgba(255,255,255,0.14)";
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, top + 0.5, tile - 1, 117);
+    ctx.strokeRect(x + 0.5, top + 0.5, tile - 1, 103);
     ctx.fillStyle = MUTED;
     ctx.font = `500 14px ${MONO}`;
-    spaced(ctx, meter.label.toUpperCase(), x + 18, top + 34, 1);
+    spaced(ctx, meter.label.toUpperCase(), x + 18, top + 32, 1);
     ctx.fillStyle = meter.grade === "A" || meter.grade === "B" ? PINK : PAPER;
-    ctx.font = `700 54px ${DISPLAY}`;
-    ctx.fillText(meter.grade, x + 18, top + 96);
+    ctx.font = `700 46px ${DISPLAY}`;
+    ctx.fillText(meter.grade, x + 18, top + 84);
+    const gradeWidth = ctx.measureText(meter.grade).width;
+    ctx.fillStyle = MUTED;
+    ctx.font = `500 16px ${MONO}`;
+    ctx.fillText(`${meter.value}/100`, x + 30 + gradeWidth, top + 84);
+  });
+
+  // Best decision and biggest mistake
+  const calls: [string, string][] = [
+    ["BEST DECISION", report.best?.choice.label ?? "Nothing stood out"],
+    ["BIGGEST MISTAKE", report.worst?.choice.label ?? "None on record. Suspicious."],
+  ];
+  calls.forEach(([label, text], index) => {
+    const y = 452 + index * 42;
+    ctx.fillStyle = PINK;
+    ctx.font = `500 15px ${MONO}`;
+    spaced(ctx, label, pad, y, 1.6);
+    ctx.fillStyle = PAPER;
+    ctx.font = `400 23px ${SANS}`;
+    ctx.fillText(fit(ctx, text, width - pad * 2 - 230), pad + 230, y + 1);
   });
 
   ctx.fillStyle = PAPER;
-  ctx.font = `400 26px ${SANS}`;
-  ctx.fillText(CLOSING_LINE, pad, 590);
+  ctx.font = `600 24px ${SANS}`;
+  ctx.fillText(CLOSING_LINE, pad, 580);
 
   ctx.fillStyle = MUTED;
   ctx.font = `500 18px ${MONO}`;
-  spaced(ctx, "BY ROB SPITZ · ROBSPITZ.COM", pad, 632, 2.4);
+  spaced(ctx, "BY ROB SPITZ · ROBSPITZ.COM", pad, 626, 2.4);
 
   return canvas;
 }

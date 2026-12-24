@@ -1,5 +1,6 @@
 import { BONUS_METER, type Play, type Turn } from "./engine";
 import { getEvent } from "./events";
+import { pickPersonality, type Personality } from "./personality";
 import { METER_KEYS, type Choice, type Effects, type GameEvent, type MeterKey, type RobNote } from "./types";
 
 export type Grade = "A" | "B" | "C" | "D" | "F";
@@ -64,6 +65,54 @@ export interface Report {
   worst?: Call;
   robNotes: { event: GameEvent; note: RobNote }[];
   prepTicked: number;
+  personality: Personality;
+  wasted: Wasted;
+}
+
+export interface Wasted {
+  /** Budget points that bought nothing. */
+  total: number;
+  /** The same, as a percentage of the starting pot. */
+  percent: number;
+  items: { label: string; amount: number }[];
+}
+
+const lost = (effects: Effects | undefined) => Math.max(0, -(effects?.budget ?? 0));
+
+/**
+ * Money wasted: budget spent on a choice with no payoff (the call Rob wouldn't make, or one
+ * that left the other meters no better off), plus budget lost to skipped prep and late bills.
+ */
+export function moneyWasted(play: Play, calls: readonly Call[]): Wasted {
+  const items: Wasted["items"] = [];
+  for (const { event, choice, turn } of calls) {
+    const spend = lost(turn.applied);
+    const payoff =
+      (turn.applied.hype ?? 0) +
+      (turn.applied.audience ?? 0) +
+      (turn.applied.trust ?? 0) +
+      (turn.applied.bonus ?? 0);
+    if (spend > 0 && (choice.rank === 3 || payoff <= 0)) {
+      items.push({ label: choice.label, amount: spend });
+    }
+    if (lost(turn.entryHit) > 0) {
+      items.push({ label: `No prep for "${event.title}"`, amount: lost(turn.entryHit) });
+    }
+    if (lost(turn.comeback?.effects) > 0 && turn.comeback) {
+      items.push({ label: `Skipped: ${turn.comeback.title}`, amount: lost(turn.comeback.effects) });
+    }
+    for (const late of turn.delayed ?? []) {
+      if (lost(late.effects) > 0) {
+        items.push({
+          label: `The bill that came later: ${getEvent(late.eventId).title}`,
+          amount: lost(late.effects),
+        });
+      }
+    }
+  }
+  items.sort((a, b) => b.amount - a.amount);
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  return { total, percent: Math.round((total / Math.max(1, play.start.budget)) * 100), items };
 }
 
 const METER_LABEL: Record<Exclude<MeterKey, "bonus">, string> = {
@@ -187,8 +236,12 @@ export function buildReport(play: Play): Report {
     call.event.rob ? [{ event: call.event, note: call.event.rob }] : [],
   );
 
+  const wasted = moneyWasted(play, calls);
+
   return {
     ...verdict(play, score),
+    personality: pickPersonality(play, score, wasted.total),
+    wasted,
     overall: gradeFor(score + 6),
     score,
     meters,

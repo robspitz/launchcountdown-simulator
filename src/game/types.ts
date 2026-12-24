@@ -44,6 +44,8 @@ export interface Choice {
   take: string;
   /** Replaces effects and outcome when the event's shield task was ticked. */
   shielded?: { effects: Effects; outcome: string };
+  /** A consequence that lands a week or two later, with a note saying why. */
+  later?: { after: 1 | 2; text: string; effects: Effects };
 }
 
 export type Stage = "early" | "mid" | "late" | "any" | "launch" | "after";

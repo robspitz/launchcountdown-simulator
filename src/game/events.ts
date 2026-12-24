@@ -31,6 +31,11 @@ export const EVENTS: readonly GameEvent[] = [
           "The kickoff workshop is excellent. The first deliverable lands in week four of an engagement you needed in week two.",
         rank: 3,
         take: "Agencies are good at scale and bad at urgency. If you're counting in weeks, you can't afford the onboarding.",
+        later: {
+          after: 2,
+          text: "The agency you hired has sent its second invoice: 'strategic alignment and onboarding'. The money you'd set aside for getting people to actually use the thing has been aligned elsewhere.",
+          effects: { budget: -6, bonus: -2 },
+        },
       },
       {
         id: "doers",
@@ -1091,6 +1096,11 @@ export const EVENTS: readonly GameEvent[] = [
           "You save the budget. The testnet stays quiet. Mainnet launches to the same 212 wallets, who are by now quite tired.",
         rank: 3,
         take: "Launches don't create communities. They reveal them.",
+        later: {
+          after: 2,
+          text: "The testnet you left quiet stayed quiet. Someone has posted a screenshot of the empty dashboard and, with no community around to answer it, the screenshot is winning.",
+          effects: { trust: -5 },
+        },
       },
     ],
     rob: {

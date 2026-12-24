@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Download, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Copy, Download, RotateCcw, Swords } from "lucide-react";
 import { BONUS_METER, TYPE_LABEL, type Play } from "@/game/engine";
 import { ROBS_RULES, buildReport, type Call } from "@/game/report";
+import { challengeText, gameLink, resultsText } from "@/game/share";
 import { deliverFile } from "@/lib/download";
+import { copyText, shareOrCopy } from "@/lib/share";
 import { SHARE_CARD_SIZE, canvasToBlob, drawShareCard } from "@/lib/share-card";
 import { cn } from "@/lib/utils";
 import { PlaybookButton } from "./PlaybookButton";
 import { Eyebrow, RobLink } from "./ui";
+
+const COPY_FAILED = "Your browser wouldn't let us copy that. Try the report card image instead.";
 
 function CallCard({ kind, call }: { kind: "best" | "worst"; call: Call }) {
   return (
@@ -45,6 +49,27 @@ export function ReportScreen({
 }) {
   const report = buildReport(play);
   const [card, setCard] = useState<{ url: string; blob: Blob } | null>(null);
+  const [notice, setNotice] = useState("");
+
+  const say = (message: string) => {
+    setNotice(message);
+    setTimeout(() => setNotice((current) => (current === message ? "" : current)), 4000);
+  };
+
+  const copyResults = async () => {
+    const text = resultsText(report, play, gameLink(window.location.origin, "results"));
+    say((await copyText(text)) ? "Results copied. Paste them somewhere people will see." : COPY_FAILED);
+  };
+
+  const challenge = async () => {
+    const result = await shareOrCopy({
+      title: "Launch Countdown, by Rob Spitz",
+      text: challengeText(report),
+      url: gameLink(window.location.origin, "challenge"),
+    });
+    if (result === "copied") say("Challenge and link copied. Send it to someone competitive.");
+    if (result === "failed") say(COPY_FAILED);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -70,14 +95,36 @@ export function ReportScreen({
       </Eyebrow>
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
         <h1 className="headline text-[clamp(2rem,8vw,3.5rem)]">{report.title}</h1>
-        <div
-          className="grid size-16 place-content-center rounded-md border-2 border-primary font-display text-4xl font-extrabold text-primary sm:size-20 sm:text-5xl"
-          aria-label={`Overall grade ${report.overall}`}
-        >
-          {report.overall}
+        <div className="text-center">
+          <div
+            className="grid size-16 place-content-center rounded-md border-2 border-primary font-display text-4xl font-extrabold text-primary sm:size-20 sm:text-5xl"
+            aria-label={`Overall grade ${report.overall}`}
+          >
+            {report.overall}
+          </div>
+          <p
+            className="mt-2 font-mono text-sm tabular-nums"
+            aria-label={`Overall score ${report.score} out of 100`}
+          >
+            <span className="text-base font-medium text-foreground">{report.score}</span>
+            <span className="text-muted-foreground">/100</span>
+          </p>
         </div>
       </div>
       <p className="mt-4 text-lg leading-relaxed text-foreground/85">{report.line}</p>
+
+      <section
+        className="mt-8 rounded-md border border-primary/50 bg-primary/5 p-6"
+        aria-label="Your launch personality"
+      >
+        <p className="chain-label text-primary">Your launch personality</p>
+        <h2 className="headline mt-3 text-[clamp(1.75rem,7vw,2.5rem)]">{report.personality.name}</h2>
+        <p className="mt-3 text-lg leading-relaxed">{report.personality.line}</p>
+        <p className="mt-4 border-t border-primary/25 pt-4 leading-relaxed text-foreground/85">
+          <span className="font-medium text-primary">Rob's advice: </span>
+          {report.personality.advice}
+        </p>
+      </section>
 
       <dl className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {report.meters.map((meter) => (
@@ -118,6 +165,44 @@ export function ReportScreen({
           </p>
         )}
       </div>
+
+      <section className="mt-3 rounded-md border border-border bg-card p-5" aria-label="Money wasted">
+        <p className="chain-label text-muted-foreground">Money wasted</p>
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+          <span
+            className={cn(
+              "font-display text-3xl font-bold tabular-nums",
+              report.wasted.total > 0 ? "text-destructive" : "text-good",
+            )}
+          >
+            {report.wasted.total}
+          </span>
+          <span className="font-mono text-xs text-muted-foreground">
+            of your {play.start.budget} budget
+            {report.wasted.total > 0 ? ` · ${report.wasted.percent}%` : ""}
+          </span>
+        </p>
+        {report.wasted.total > 0 ? (
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Budget that went on calls with no payoff, skipped prep and bills that turned up late.
+            </p>
+            <ul className="mt-3 space-y-1.5 text-sm">
+              {report.wasted.items.slice(0, 4).map((item, index) => (
+                <li key={index} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                  <span className="min-w-0">{item.label}</span>
+                  <span className="font-mono tabular-nums text-destructive">−{item.amount}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Nothing. Every bit of budget you spent bought something. Finance would like a word, and
+            the word is "thanks".
+          </p>
+        )}
+      </section>
 
       {report.robNotes.length > 0 && (
         <section className="mt-10">
@@ -193,7 +278,8 @@ export function ReportScreen({
       <section className="mt-10">
         <h2 className="headline text-2xl">Share your report card</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Made in your browser, sized for X and LinkedIn. Nothing is uploaded.
+Your personality, score, meters and best and worst calls on one image, sized for X and
+          LinkedIn. Made in your browser; nothing is uploaded.
         </p>
         <div
           className="mt-4 overflow-hidden rounded-md border border-border bg-card"
@@ -202,16 +288,17 @@ export function ReportScreen({
           {card && (
             <img
               src={card.url}
-              alt={`Share card: ${report.title}, overall grade ${report.overall}`}
+              alt={`Report card: ${report.personality.name}, ${report.score} out of 100, overall grade ${report.overall}`}
               width={SHARE_CARD_SIZE.width}
               height={SHARE_CARD_SIZE.height}
               className="size-full"
             />
           )}
         </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <button
           type="button"
-          className="btn-outline mt-3 w-full sm:w-auto"
+          className="btn-primary sm:col-span-2"
           disabled={!card}
           onClick={() => {
             if (!card) return;
@@ -223,8 +310,20 @@ export function ReportScreen({
           }}
         >
           <Download className="size-4" aria-hidden="true" />
-          Download share card
+          Download report card
         </button>
+          <button type="button" className="btn-outline" onClick={() => void copyResults()}>
+            <Copy className="size-4" aria-hidden="true" />
+            Copy results
+          </button>
+          <button type="button" className="btn-outline" onClick={() => void challenge()}>
+            <Swords className="size-4" aria-hidden="true" />
+            Challenge a colleague
+          </button>
+        </div>
+        <p role="status" aria-live="polite" className="mt-2 min-h-5 text-sm text-good">
+          {notice}
+        </p>
       </section>
 
       <div className="mt-10 grid gap-2 sm:grid-cols-2">
