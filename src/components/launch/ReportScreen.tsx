@@ -1,0 +1,218 @@
+import { useEffect, useState } from "react";
+import { ArrowUpRight, Download, RotateCcw } from "lucide-react";
+import { BONUS_METER, TYPE_LABEL, type Play } from "@/game/engine";
+import { ROBS_RULES, buildReport, type Call } from "@/game/report";
+import { deliverFile } from "@/lib/download";
+import { SHARE_CARD_SIZE, canvasToBlob, drawShareCard } from "@/lib/share-card";
+import { cn } from "@/lib/utils";
+import { Eyebrow, RobLink } from "./ui";
+
+function CallCard({ kind, call }: { kind: "best" | "worst"; call: Call }) {
+  return (
+    <section
+      className={cn(
+        "rounded-md border bg-card p-5",
+        kind === "best" ? "border-good/40" : "border-destructive/40",
+      )}
+    >
+      <p className={cn("chain-label", kind === "best" ? "text-good" : "text-destructive")}>
+        {kind === "best" ? "Your best call" : "Your worst call"}
+      </p>
+      <h3 className="mt-2 font-display text-lg font-semibold leading-snug">{call.event.title}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">You chose: {call.choice.label}</p>
+      <p className="mt-3 leading-relaxed">
+        <span className="font-medium text-primary">Rob's reasoning: </span>
+        {call.choice.take}
+      </p>
+    </section>
+  );
+}
+
+export function ReportScreen({
+  play,
+  onAgain,
+  onStartOver,
+}: {
+  play: Play;
+  onAgain: () => void;
+  onStartOver: () => void;
+}) {
+  const report = buildReport(play);
+  const [card, setCard] = useState<{ url: string; blob: Blob } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let url: string | undefined;
+    drawShareCard(buildReport(play), play)
+      .then(canvasToBlob)
+      .then((blob) => {
+        if (cancelled) return;
+        url = URL.createObjectURL(blob);
+        setCard({ url, blob });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [play]);
+
+  return (
+    <div className="animate-rise">
+      <Eyebrow>
+        Launch report card · {TYPE_LABEL[play.setup.type]} · {play.setup.weeks} weeks
+      </Eyebrow>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+        <h1 className="headline text-[clamp(2rem,8vw,3.5rem)]">{report.title}</h1>
+        <div
+          className="grid size-16 place-content-center rounded-md border-2 border-primary font-display text-4xl font-extrabold text-primary sm:size-20 sm:text-5xl"
+          aria-label={`Overall grade ${report.overall}`}
+        >
+          {report.overall}
+        </div>
+      </div>
+      <p className="mt-4 text-lg leading-relaxed text-foreground/85">{report.line}</p>
+
+      <dl className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {report.meters.map((meter) => (
+          <div key={meter.key} className="rounded-md border border-border bg-card p-4 last:col-span-2 sm:last:col-span-1">
+            <dt className="chain-label text-muted-foreground">{meter.label}</dt>
+            <dd className="mt-2 flex items-baseline gap-2">
+              <span
+                className={cn(
+                  "font-display text-3xl font-bold",
+                  meter.grade === "A" || meter.grade === "B"
+                    ? "text-primary"
+                    : meter.grade === "F"
+                      ? "text-destructive"
+                      : "text-foreground",
+                )}
+              >
+                {meter.grade}
+              </span>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {meter.value}/100
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {BONUS_METER[play.setup.type].label}: {BONUS_METER[play.setup.type].hint.toLowerCase()}.
+        Budget is graded on how much of your starting pot is left.
+      </p>
+
+      <div className="mt-8 space-y-3">
+        {report.best && <CallCard kind="best" call={report.best} />}
+        {report.worst ? (
+          <CallCard kind="worst" call={report.worst} />
+        ) : (
+          <p className="rounded-md border border-border bg-card p-5 text-muted-foreground">
+            No bad calls to report. Either you're very good at this or you've done it before.
+          </p>
+        )}
+      </div>
+
+      {report.robNotes.length > 0 && (
+        <section className="mt-10">
+          <h2 className="headline text-2xl">What Rob did</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Some of what you just played happened. Here's the real version, in Rob's words.
+          </p>
+          <ul className="mt-4 space-y-3">
+            {report.robNotes.map(({ event, note }) => (
+              <li key={event.id} className="rounded-md border border-border bg-card p-5">
+                <p className="chain-label text-primary">{event.title}</p>
+                <blockquote className="mt-3 leading-relaxed">“{note.did}”</blockquote>
+                <RobLink
+                  placement={`report-story-${event.id}`}
+                  href={note.href}
+                  completed
+                  className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
+                >
+                  Read more: {note.source}
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                </RobLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="mt-10">
+        <h2 className="headline text-2xl">Rob's rules</h2>
+        <ol className="mt-4 divide-y divide-border rounded-md border border-border bg-card">
+          {ROBS_RULES.map((item, index) => (
+            <li key={item.rule} className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 px-5 py-4">
+              <span className="font-mono text-sm text-primary">0{index + 1}</span>
+              <span className="min-w-0">
+                <span className="block font-display font-semibold">{item.rule}</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">{item.why}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <p className="headline mt-12 text-[clamp(1.5rem,6vw,2.25rem)]">
+        Launch day isn't the finish line. <span className="text-primary">It's the starting gun.</span>
+      </p>
+
+      <section className="mt-8 rounded-md border border-primary/50 bg-primary/5 p-6">
+        <p className="font-display text-xl font-semibold">Planning a real launch?</p>
+        <p className="mt-1 text-foreground/85">Rob's done this for real.</p>
+        <RobLink placement="report-cta" completed className="btn-primary mt-5 w-full sm:w-auto">
+          See Rob's work at robspitz.com
+          <ArrowUpRight className="size-4" aria-hidden="true" />
+        </RobLink>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="headline text-2xl">Share your report card</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Made in your browser, sized for X and LinkedIn. Nothing is uploaded.
+        </p>
+        <div
+          className="mt-4 overflow-hidden rounded-md border border-border bg-card"
+          style={{ aspectRatio: `${SHARE_CARD_SIZE.width} / ${SHARE_CARD_SIZE.height}` }}
+        >
+          {card && (
+            <img
+              src={card.url}
+              alt={`Share card: ${report.title}, overall grade ${report.overall}`}
+              width={SHARE_CARD_SIZE.width}
+              height={SHARE_CARD_SIZE.height}
+              className="size-full"
+            />
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn-outline mt-3 w-full sm:w-auto"
+          disabled={!card}
+          onClick={() => {
+            if (!card) return;
+            window.__lovableEvents?.track?.("project.share_card_downloaded", {
+              launch_type: play.setup.type,
+              grade: report.overall,
+            });
+            void deliverFile(card.blob, "launch-countdown-report-card.png");
+          }}
+        >
+          <Download className="size-4" aria-hidden="true" />
+          Download share card
+        </button>
+      </section>
+
+      <div className="mt-10 grid gap-2 sm:grid-cols-2">
+        <button type="button" className="btn-outline" onClick={onAgain}>
+          <RotateCcw className="size-4" aria-hidden="true" />
+          Run it again
+        </button>
+        <button type="button" className="btn-outline" onClick={onStartOver}>
+          Start a new launch
+        </button>
+      </div>
+    </div>
+  );
+}

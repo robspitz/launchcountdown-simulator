@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.play_completed": {
+      "event_schema_version": 1,
+      "description": "A visitor finished every round of the launch simulation and reached the report card.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "grade": {
+            "type": "string"
+          },
+          "launch_type": {
+            "type": "string"
+          },
+          "weeks": {
+            "type": "number"
+          },
+          "went_in_blind": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "launch_type",
+          "weeks",
+          "grade",
+          "went_in_blind"
+        ],
+        "type": "object"
+      }
+    },
+    "project.rob_site_clicked": {
+      "event_schema_version": 1,
+      "description": "A visitor clicked a link to robspitz.com; completed_play is true when they had finished a full play and were on the report card.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_play": {
+            "type": "boolean"
+          },
+          "placement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "placement",
+          "completed_play"
+        ],
+        "type": "object"
+      }
+    },
+    "project.share_card_downloaded": {
+      "event_schema_version": 1,
+      "description": "A visitor downloaded the report card share image.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "grade": {
+            "type": "string"
+          },
+          "launch_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "launch_type",
+          "grade"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}
