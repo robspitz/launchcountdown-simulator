@@ -165,17 +165,37 @@ function Index() {
 
       <footer className="border-t border-border">
         <div className="mx-auto max-w-2xl px-5 py-8 text-sm text-muted-foreground">
-          <p>
-            Launch Countdown is a game. The launches in it are made up; the lessons aren't. Built{" "}
+          <p>Launch Countdown is a game. The launches in it are made up; the lessons aren't.</p>
+          <div className="mt-6 border-t border-border pt-6">
             <RobLink
               placement="footer"
               completed={completed}
-              className="text-foreground underline decoration-primary/50 underline-offset-4 hover:text-primary"
+              className="inline-flex min-h-11 items-center text-foreground underline decoration-primary/50 underline-offset-4 hover:text-primary"
             >
-              by Rob Spitz
+              Built by Rob Spitz <span className="mx-2 text-muted-foreground">|</span> Rob Spitz Labs
             </RobLink>
-            , Head of Marketing.
-          </p>
+            <p className="mt-2 leading-relaxed">
+              A practical tool for finding and fixing the things stopping your business from growing.
+            </p>
+            <nav aria-label="More from Rob Spitz Labs" className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
+              <a
+                href="https://growthleak.robspitz.com"
+                target="_blank"
+                rel="noopener"
+                className="inline-flex min-h-11 items-center underline decoration-primary/50 underline-offset-4 hover:text-primary"
+              >
+                Growth Leak
+              </a>
+              <a
+                href="https://worthit.robspitz.com"
+                target="_blank"
+                rel="noopener"
+                className="inline-flex min-h-11 items-center underline decoration-primary/50 underline-offset-4 hover:text-primary"
+              >
+                Worth It?
+              </a>
+            </nav>
+          </div>
         </div>
       </footer>
     </div>
