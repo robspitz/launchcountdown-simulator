@@ -111,8 +111,8 @@ export function SetupScreen({
         >
           Rob Spitz
         </RobLink>
-        , Head of Marketing at RealFi ($5.6M deposited in month one) and Marketing Lead at Amulet
-        (community grown from zero to a 150k+ peak).
+        , Head of Marketing at RealFi ($5.6M deposited in month one, December 2026) and
+        Marketing Lead at Amulet (community grown from zero to 150k+).
       </p>
 
       <div className="mt-7 grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-4">
