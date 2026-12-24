@@ -4,6 +4,8 @@ A launch checklist planner with a simulation game inside.
 
 **Live demo:** https://launch.robspitz.com
 
+[![Launch Countdown screenshot](https://launch.robspitz.com/__l5e/assets-v1/5dafa31a-2e1f-4369-9a38-070e7a44ab5a/launch-countdown-og.png)](https://launch.robspitz.com)
+
 Pick what you are launching - a SaaS app, an AI product or a Web3 protocol - set a 4, 6 or 8 week countdown, budget and starting audience, and get a week-by-week checklist tailored to that launch. Then run it through a simulation of everything that goes wrong on real launches: influencers going quiet, features slipping, competitors announcing the week before you. Your checklist choices affect how the simulation plays out. It takes about five minutes and you get a report card, including your launch personality.
 
 ## Why I built it
