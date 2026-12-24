@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Copy, Download, RotateCcw, Swords } from "lucide-react";
 import { BONUS_METER, TYPE_LABEL, type Play } from "@/game/engine";
-import { ROBS_RULES, buildReport, type Call } from "@/game/report";
+import { ROBS_RULES, buildReport, noBadCallsLine, type Call } from "@/game/report";
 import { challengeText, gameLink, resultsText } from "@/game/share";
 import { deliverFile } from "@/lib/download";
 import { copyText, shareOrCopy } from "@/lib/share";
@@ -58,7 +58,11 @@ export function ReportScreen({
 
   const copyResults = async () => {
     const text = resultsText(report, play, gameLink(window.location.origin, "results"));
-    say((await copyText(text)) ? "Results copied. Paste them somewhere people will see." : COPY_FAILED);
+    say(
+      (await copyText(text))
+        ? "Results copied. Paste them somewhere people will see."
+        : COPY_FAILED,
+    );
   };
 
   const challenge = async () => {
@@ -118,7 +122,9 @@ export function ReportScreen({
         aria-label="Your launch personality"
       >
         <p className="chain-label text-primary">Your launch personality</p>
-        <h2 className="headline mt-3 text-[clamp(1.75rem,7vw,2.5rem)]">{report.personality.name}</h2>
+        <h2 className="headline mt-3 text-[clamp(1.75rem,7vw,2.5rem)]">
+          {report.personality.name}
+        </h2>
         <p className="mt-3 text-lg leading-relaxed">{report.personality.line}</p>
         <p className="mt-4 border-t border-primary/25 pt-4 leading-relaxed text-foreground/85">
           <span className="font-medium text-primary">Rob's advice: </span>
@@ -128,7 +134,10 @@ export function ReportScreen({
 
       <dl className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {report.meters.map((meter) => (
-          <div key={meter.key} className="rounded-md border border-border bg-card p-4 last:col-span-2 sm:last:col-span-1">
+          <div
+            key={meter.key}
+            className="rounded-md border border-border bg-card p-4 last:col-span-2 sm:last:col-span-1"
+          >
             <dt className="chain-label text-muted-foreground">{meter.label}</dt>
             <dd className="mt-2 flex items-baseline gap-2">
               <span
@@ -161,12 +170,15 @@ export function ReportScreen({
           <CallCard kind="worst" call={report.worst} />
         ) : (
           <p className="rounded-md border border-border bg-card p-5 text-muted-foreground">
-            No bad calls to report. Either you're very good at this or you've done it before.
+            {noBadCallsLine(report.overall)}
           </p>
         )}
       </div>
 
-      <section className="mt-3 rounded-md border border-border bg-card p-5" aria-label="Money wasted">
+      <section
+        className="mt-3 rounded-md border border-border bg-card p-5"
+        aria-label="Money wasted"
+      >
         <p className="chain-label text-muted-foreground">Money wasted</p>
         <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
           <span
@@ -246,7 +258,8 @@ export function ReportScreen({
       </section>
 
       <p className="headline mt-12 text-[clamp(1.5rem,6vw,2.25rem)]">
-        Launch day isn't the finish line. <span className="text-primary">It's the starting gun.</span>
+        Launch day isn't the finish line.{" "}
+        <span className="text-primary">It's the starting gun.</span>
       </p>
 
       <section className="mt-8 rounded-md border border-primary/50 bg-primary/5 p-6">
@@ -278,7 +291,7 @@ export function ReportScreen({
       <section className="mt-10">
         <h2 className="headline text-2xl">Share your report card</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-Your personality, score, meters and best and worst calls on one image, sized for X and
+          Your personality, score, meters and best and worst calls on one image, sized for X and
           LinkedIn. Made in your browser; nothing is uploaded.
         </p>
         <div
@@ -296,22 +309,22 @@ Your personality, score, meters and best and worst calls on one image, sized for
           )}
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <button
-          type="button"
-          className="btn-primary sm:col-span-2"
-          disabled={!card}
-          onClick={() => {
-            if (!card) return;
-            window.__lovableEvents?.track?.("project.share_card_downloaded", {
-              launch_type: play.setup.type,
-              grade: report.overall,
-            });
-            void deliverFile(card.blob, "launch-countdown-report-card.png");
-          }}
-        >
-          <Download className="size-4" aria-hidden="true" />
-          Download report card
-        </button>
+          <button
+            type="button"
+            className="btn-primary sm:col-span-2"
+            disabled={!card}
+            onClick={() => {
+              if (!card) return;
+              window.__lovableEvents?.track?.("project.share_card_downloaded", {
+                launch_type: play.setup.type,
+                grade: report.overall,
+              });
+              void deliverFile(card.blob, "launch-countdown-report-card.png");
+            }}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Download report card
+          </button>
           <button type="button" className="btn-outline" onClick={() => void copyResults()}>
             <Copy className="size-4" aria-hidden="true" />
             Copy results

@@ -19,7 +19,7 @@ import {
   PIVOT_CHOICES,
   type PersonalityId,
 } from "@/game/personality";
-import { CLOSING_LINE, ROBS_RULES, buildReport } from "@/game/report";
+import { CLOSING_LINE, ROBS_RULES, buildReport, noBadCallsLine } from "@/game/report";
 import { challengeText, gameLink, resultsText } from "@/game/share";
 import { TASKS, tasksFor } from "@/game/tasks";
 import type { Setup } from "@/game/types";
@@ -101,10 +101,29 @@ describe("launch sim", () => {
     }
   });
 
+  it("never hides a budget cost inside a choice labelled as free", () => {
+    for (const event of EVENTS) {
+      for (const choice of event.choices) {
+        expect(choice.effects.budget ?? 0, `${event.id}:${choice.id}`).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it("moving the date costs no budget", () => {
+    const start = playAt("not-ready", web3, ["signoff"]);
+    const view = choiceViews(start, currentEvent(start)!).find((v) => v.choice.id === "move")!;
+    expect(view.cost).toBe(0);
+    expect(choose(start, "move").history[0]?.applied.budget ?? 0).toBe(0);
+  });
+
   it("can be played to the end going in blind on the smallest budget", () => {
     for (const type of ["saas", "ai", "web3"] as const) {
       for (let seed = 1; seed <= 40; seed++) {
-        let play = createPlay({ type, weeks: 8, budget: "bootstrapped", audience: "none" }, [], seed);
+        let play = createPlay(
+          { type, weeks: 8, budget: "bootstrapped", audience: "none" },
+          [],
+          seed,
+        );
         while (!isOver(play)) {
           const pick = choiceViews(play, currentEvent(play)!).find((v) => v.affordable)!;
           play = choose(play, pick.choice.id);
@@ -173,6 +192,13 @@ describe("launch sim", () => {
 });
 
 describe("report card", () => {
+  it("does not praise a C-grade launch as very good when no single bad call stands out", () => {
+    expect(noBadCallsLine("C")).not.toMatch(/very good/);
+    expect(noBadCallsLine("C")).toMatch(/final meters/);
+    expect(noBadCallsLine("F")).not.toMatch(/very good/);
+    expect(noBadCallsLine("A")).toMatch(/very good/);
+  });
+
   it("grades all five meters and carries Rob's rules and the closing line", () => {
     let play = createPlay(web3, [], 7);
     while (!isOver(play)) {
@@ -221,7 +247,12 @@ describe("GTM launch playbook", () => {
 
   it("carries the player's ticks, so it doubles as a progress tracker", () => {
     const tasks = book.weeks.flatMap((week) => week.tasks);
-    expect(tasks.filter((t) => t.done).map((t) => t.id).sort()).toEqual(["contracts", "signoff"]);
+    expect(
+      tasks
+        .filter((t) => t.done)
+        .map((t) => t.id)
+        .sort(),
+    ).toEqual(["contracts", "signoff"]);
     expect(book.progress).toEqual({ done: 2, total: 13 });
   });
 
@@ -232,8 +263,12 @@ describe("GTM launch playbook", () => {
   });
 
   it("tracks three numbers for the launch type", () => {
-    expect(buildPlaybook({ ...web3, type: "saas" }, [], "2027-03-01").numbers.heading).toBe("Activation");
-    expect(buildPlaybook({ ...web3, type: "ai" }, [], "2027-03-01").numbers.heading).toBe("Credibility signals");
+    expect(buildPlaybook({ ...web3, type: "saas" }, [], "2027-03-01").numbers.heading).toBe(
+      "Activation",
+    );
+    expect(buildPlaybook({ ...web3, type: "ai" }, [], "2027-03-01").numbers.heading).toBe(
+      "Credibility signals",
+    );
     expect(book.numbers.heading).toBe("Community health");
     expect(book.numbers.numbers).toHaveLength(3);
   });
@@ -303,7 +338,10 @@ describe("surprise me", () => {
 
 describe("delayed consequences", () => {
   it("hiring the agency early leaves less budget two weeks later, with a note saying why", () => {
-    const start = { ...createPlay(web3, [], 1), deck: ["small-team", "founder-thread", "localising", "day-31"] };
+    const start = {
+      ...createPlay(web3, [], 1),
+      deck: ["small-team", "founder-thread", "localising", "day-31"],
+    };
     const hired = choose(choose(start, "agency"), "edit");
     const doers = choose(choose(start, "doers"), "edit");
     expect(hired.history[1]?.delayed).toBeUndefined();
@@ -319,7 +357,10 @@ describe("delayed consequences", () => {
   });
 
   it("leaving the testnet quiet costs trust later", () => {
-    const start = { ...createPlay(web3, ["community"], 1), deck: ["quiet-testnet", "founder-thread", "localising", "day-31"] };
+    const start = {
+      ...createPlay(web3, ["community"], 1),
+      deck: ["quiet-testnet", "founder-thread", "localising", "day-31"],
+    };
     const waited = choose(choose(choose(start, "wait"), "edit"), "english");
     const built = choose(choose(choose(start, "app"), "edit"), "english");
     expect(waited.history[2]?.delayed?.[0]?.effects).toEqual({ trust: -5 });
@@ -377,7 +418,11 @@ describe("launch personality", () => {
   });
 
   it("gives every type a name, a line on how they played and a line of advice", () => {
-    expect(Object.values(PERSONALITIES).map((p) => p.name).sort()).toEqual(
+    expect(
+      Object.values(PERSONALITIES)
+        .map((p) => p.name)
+        .sort(),
+    ).toEqual(
       [
         "The Scrappy Survivor",
         "The Hype Merchant",
@@ -386,7 +431,7 @@ describe("launch personality", () => {
         "The Budget Burner",
         "The Perfectionist",
         "The Accidental Genius",
-        "The Serial Pivotter",
+        "The Serial Pivoter",
       ].sort(),
     );
     for (const p of Object.values(PERSONALITIES)) {
@@ -425,7 +470,9 @@ describe("launch personality", () => {
 
   it("paying for everything makes you The Budget Burner", () => {
     const ids = [1, 2, 3, 4, 5, 6, 7, 8].map(
-      (seed) => buildReport(playOut({ ...web3, weeks: 8, budget: "funded" }, [], seed, priciest)).personality.id,
+      (seed) =>
+        buildReport(playOut({ ...web3, weeks: 8, budget: "funded" }, [], seed, priciest))
+          .personality.id,
     );
     expect(ids).toContain("burner");
   });
@@ -458,7 +505,9 @@ describe("sharing", () => {
     const text = resultsText(report, play, gameLink("https://example.com/", "results"));
     expect(text).toContain(report.personality.name);
     expect(text).toContain(`${report.score}/100`);
-    expect(text).toContain(`Beat ${report.score}: https://example.com/?utm_source=results&utm_medium=share`);
+    expect(text).toContain(
+      `Beat ${report.score}: https://example.com/?utm_source=results&utm_medium=share`,
+    );
     expect(text.split("\n").length).toBeLessThanOrEqual(5);
   });
 

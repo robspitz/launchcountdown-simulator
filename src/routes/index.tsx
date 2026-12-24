@@ -137,10 +137,15 @@ function Index() {
 
       <main className="mx-auto max-w-2xl px-5 pb-16 pt-24">
         {phase === "setup" && (
-          <SetupScreen setup={setup} onChange={setSetup} onSurprise={surprise} onContinue={() => {
+          <SetupScreen
+            setup={setup}
+            onChange={setSetup}
+            onSurprise={surprise}
+            onContinue={() => {
               setToday(new Date().toLocaleDateString("en-CA"));
               setPhase("plan");
-            }} />
+            }}
+          />
         )}
         {phase === "plan" && (
           <PlanScreen
@@ -159,7 +164,9 @@ function Index() {
             play={play}
             ticked={ticked}
             launchDate={launchDate}
-            onAgain={() => run(mode)} onStartOver={() => setPhase("setup")} />
+            onAgain={() => run(mode)}
+            onStartOver={() => setPhase("setup")}
+          />
         )}
       </main>
 
@@ -172,12 +179,14 @@ function Index() {
               completed={completed}
               className="inline-flex min-h-11 items-center text-foreground underline decoration-primary/50 underline-offset-4 hover:text-primary"
             >
-              Built by Rob Spitz <span className="mx-2 text-muted-foreground">|</span> Rob Spitz Labs
+              Built by Rob Spitz <span className="mx-2 text-muted-foreground">|</span> Rob Spitz
+              Labs
             </RobLink>
-            <p className="mt-2 leading-relaxed">
-              A practical tool for finding and fixing the things stopping your business from growing.
-            </p>
-            <nav aria-label="More from Rob Spitz Labs" className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
+            <p className="mt-2 leading-relaxed">Plan the launch. Then try to survive it.</p>
+            <nav
+              aria-label="More from Rob Spitz Labs"
+              className="mt-3 flex flex-wrap gap-x-5 gap-y-1"
+            >
               <a
                 href="https://growthleak.robspitz.com"
                 target="_blank"

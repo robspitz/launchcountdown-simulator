@@ -68,12 +68,11 @@ export const PERSONALITIES: Record<PersonalityId, Personality> = {
     id: "accidental",
     name: "The Accidental Genius",
     line: "No checklist, no prep, and it worked anyway. Nobody is more surprised than you.",
-    advice:
-      "Write down what you did before you forget it. Luck doesn't repeat. A checklist does.",
+    advice: "Write down what you did before you forget it. Luck doesn't repeat. A checklist does.",
   },
   pivotter: {
     id: "pivotter",
-    name: "The Serial Pivotter",
+    name: "The Serial Pivoter",
     line: "You changed the plan every time the plan was questioned. To be fair, it was questioned a lot.",
     advice:
       "Listening to the market is the right instinct. Give each change a full week before you judge it.",

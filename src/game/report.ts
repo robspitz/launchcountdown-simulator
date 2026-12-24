@@ -1,7 +1,14 @@
 import { BONUS_METER, type Play, type Turn } from "./engine";
 import { getEvent } from "./events";
 import { pickPersonality, type Personality } from "./personality";
-import { METER_KEYS, type Choice, type Effects, type GameEvent, type MeterKey, type RobNote } from "./types";
+import {
+  METER_KEYS,
+  type Choice,
+  type Effects,
+  type GameEvent,
+  type MeterKey,
+  type RobNote,
+} from "./types";
 
 export type Grade = "A" | "B" | "C" | "D" | "F";
 
@@ -12,7 +19,10 @@ export const ROBS_RULES: readonly { rule: string; why: string }[] = [
   { rule: "Followers aren't customers.", why: "Find the 500 people who'll actually act." },
   { rule: "Product ready, marketing flexes.", why: "Move the date before you move the truth." },
   { rule: "Give the community a job.", why: "Something to do, not just something to try." },
-  { rule: "Show, don't claim.", why: "A result people can check beats a headline you have to defend." },
+  {
+    rule: "Show, don't claim.",
+    why: "A result people can check beats a headline you have to defend.",
+  },
 ];
 
 export function gradeFor(value: number): Grade {
@@ -21,6 +31,17 @@ export function gradeFor(value: number): Grade {
   if (value >= 45) return "C";
   if (value >= 30) return "D";
   return "F";
+}
+
+/** What to say when no single choice ranks as the worst, without contradicting the grade. */
+export function noBadCallsLine(grade: Grade): string {
+  if (grade === "A" || grade === "B") {
+    return "No bad calls to report. Either you're very good at this or you've done it before.";
+  }
+  if (grade === "C") {
+    return "No single howler stands out. The final meters say the smaller calls still added up.";
+  }
+  return "No single howler stands out. The final meters say the problems were more evenly distributed.";
 }
 
 /** Budget is graded on how much of your starting pot is left for the month after launch. */

@@ -287,14 +287,14 @@ export const EVENTS: readonly GameEvent[] = [
       task: "runsheet",
       ticked:
         "Your run sheet means everyone knows their job this morning. You can change the plan in minutes, not meetings.",
-      skipped:
-        "There's no run sheet, so the first hour goes on working out who is doing what.",
+      skipped: "There's no run sheet, so the first hour goes on working out who is doing what.",
     },
     choices: [
       {
         id: "delay",
         label: "Delay a week",
-        effects: { hype: -10, trust: -4, budget: -4 },
+        cost: 4,
+        effects: { hype: -10, trust: -4 },
         outcome:
           "You tell partners, press and the waitlist it's next week now. Some of them believe there'll be a next week. The giant's news cycle lasts nine days.",
         rank: 2,
@@ -363,7 +363,7 @@ export const EVENTS: readonly GameEvent[] = [
       {
         id: "move",
         label: "Move the date and flex the marketing around the product",
-        effects: { hype: -6, trust: 8, bonus: 8, budget: -4 },
+        effects: { hype: -6, trust: 8, bonus: 8 },
         outcome:
           "You move the announcement four days, tell partners why, and turn the wait into a preview for the waitlist. The launch is quieter, and it works.",
         rank: 1,
@@ -619,7 +619,8 @@ export const EVENTS: readonly GameEvent[] = [
       {
         id: "free",
         label: "A generous free tier",
-        effects: { audience: 10, hype: 5, budget: -8, bonus: -3 },
+        cost: 8,
+        effects: { audience: 10, hype: 5, bonus: -3 },
         outcome:
           "Sign-ups surge. So do support tickets from people paying nothing. One free user files eleven of them.",
         rank: 2,
@@ -789,7 +790,8 @@ export const EVENTS: readonly GameEvent[] = [
       "40,000 people have joined the waitlist in a week. The infrastructure can comfortably serve about 2,000. The founder wants to 'let everyone in and see what happens'.",
     shield: {
       task: "gating",
-      ticked: "You planned waitlist gating, so cohorts, invite codes and a queue page are ready to go.",
+      ticked:
+        "You planned waitlist gating, so cohorts, invite codes and a queue page are ready to go.",
       skipped:
         "There's no gating plan, so 'letting people in gradually' currently means someone editing a spreadsheet by hand.",
       skippedHit: { trust: -3 },
@@ -798,7 +800,8 @@ export const EVENTS: readonly GameEvent[] = [
       {
         id: "open",
         label: "Open up to everyone",
-        effects: { audience: 12, hype: 6, trust: -8, bonus: -8, budget: -8 },
+        cost: 8,
+        effects: { audience: 12, hype: 6, trust: -8, bonus: -8 },
         outcome:
           "It stays up for 51 minutes. The status page becomes your most-visited URL. The inference bill arrives regardless.",
         rank: 3,

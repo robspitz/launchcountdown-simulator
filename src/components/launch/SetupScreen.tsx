@@ -111,8 +111,8 @@ export function SetupScreen({
         >
           Rob Spitz
         </RobLink>
-        , Head of Marketing behind launches including RealFi ($5.6M deposited in month one) and
-        Amulet (community grown from zero to a 150k+ peak).
+        , Head of Marketing at RealFi ($5.6M deposited in month one) and Marketing Lead at Amulet
+        (community grown from zero to a 150k+ peak).
       </p>
 
       <div className="mt-7 grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-4">
@@ -121,8 +121,8 @@ export function SetupScreen({
           Surprise me – just start
         </button>
         <p className="text-sm text-muted-foreground">
-          A random launch, a random budget and no prep. The four questions below are for people
-          who like control.
+          A random launch, a random budget and no prep. The four questions below are for people who
+          like control.
         </p>
       </div>
 
@@ -157,7 +157,10 @@ export function SetupScreen({
         />
       </div>
 
-      <section className="mt-8 rounded-md border border-border bg-card p-5" aria-label="Where you start">
+      <section
+        className="mt-8 rounded-md border border-border bg-card p-5"
+        aria-label="Where you start"
+      >
         <p className="chain-label text-muted-foreground">Where you start</p>
         <p className="mt-2 text-sm text-muted-foreground">
           Budget and audience set these. Budget also decides which choices you can afford later.
