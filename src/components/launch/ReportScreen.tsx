@@ -5,6 +5,7 @@ import { ROBS_RULES, buildReport, type Call } from "@/game/report";
 import { deliverFile } from "@/lib/download";
 import { SHARE_CARD_SIZE, canvasToBlob, drawShareCard } from "@/lib/share-card";
 import { cn } from "@/lib/utils";
+import { PlaybookButton } from "./PlaybookButton";
 import { Eyebrow, RobLink } from "./ui";
 
 function CallCard({ kind, call }: { kind: "best" | "worst"; call: Call }) {
@@ -30,10 +31,15 @@ function CallCard({ kind, call }: { kind: "best" | "worst"; call: Call }) {
 
 export function ReportScreen({
   play,
+  ticked,
+  launchDate,
   onAgain,
   onStartOver,
 }: {
   play: Play;
+  /** The player's own ticks, kept even when they went in blind. */
+  ticked: string[];
+  launchDate: string;
   onAgain: () => void;
   onStartOver: () => void;
 }) {
@@ -165,6 +171,23 @@ export function ReportScreen({
           See Rob's work at robspitz.com
           <ArrowUpRight className="size-4" aria-hidden="true" />
         </RobLink>
+      </section>
+
+      <section className="mt-10 rounded-md border border-border bg-card p-6">
+        <h2 className="headline text-2xl">Turn this into a real plan</h2>
+        <p className="mt-2 leading-relaxed text-foreground/85">
+          Get the GTM Launch Playbook for this launch as a PDF: your week-by-week plan with owners
+          and "done when" lines, a launch-day run sheet, a day 31 plan and the red flags you just
+          met.
+        </p>
+        <PlaybookButton
+          setup={play.setup}
+          ticked={ticked}
+          launchDate={launchDate}
+          placement="report"
+          label="Download the playbook PDF"
+          className="btn-primary mt-5 w-full sm:w-auto"
+        />
       </section>
 
       <section className="mt-10">

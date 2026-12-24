@@ -35,4 +35,5 @@ use the editor.
 - The engine takes a seed and never calls `Math.random()`; seeds are created in click handlers. Why: plays must be repeatable in tests and safe to server-render.
 - Every `rob.did` note in `src/game/events.ts` must be checked against `docs/robspitz.md` before it changes. Why: those notes are presented as Rob's own account of his career.
 - Links to robspitz.com go through `robLink()` and the `RobLink` component. Why: they carry the tags and click event the project's success metric is counted from.
+- Downloadable documents are drawn in the browser from data: content comes from a pure builder in `src/game/` (`playbook.ts`), and `src/lib/playbook-pdf.ts` only lays it out with jsPDF, loaded on click. Why: no server cost, and the content stays testable.
 - No sign-in, database or AI calls in this app. Why: it is a self-contained portfolio piece.

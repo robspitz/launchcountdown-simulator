@@ -6,6 +6,7 @@ import { SetupScreen } from "@/components/launch/SetupScreen";
 import { SimScreen } from "@/components/launch/SimScreen";
 import { RobLink } from "@/components/launch/ui";
 import { createPlay, type Play } from "@/game/engine";
+import { defaultLaunchDate } from "@/game/playbook";
 import { buildReport } from "@/game/report";
 import type { Setup } from "@/game/types";
 import { getSiteOrigin } from "@/lib/site.functions";
@@ -59,6 +60,10 @@ function Index() {
   const [ticked, setTicked] = useState<string[]>([]);
   const [play, setPlay] = useState<Play | null>(null);
   const [mode, setMode] = useState<"picks" | "blind">("picks");
+  // Set on the way to the plan; the player's own date wins once they pick one.
+  const [today, setToday] = useState("");
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
+  const launchDate = pickedDate ?? (today ? defaultLaunchDate(today, setup.weeks) : "");
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -117,20 +122,29 @@ function Index() {
 
       <main className="mx-auto max-w-2xl px-5 pb-16 pt-24">
         {phase === "setup" && (
-          <SetupScreen setup={setup} onChange={setSetup} onContinue={() => setPhase("plan")} />
+          <SetupScreen setup={setup} onChange={setSetup} onContinue={() => {
+              setToday(new Date().toLocaleDateString("en-CA"));
+              setPhase("plan");
+            }} />
         )}
         {phase === "plan" && (
           <PlanScreen
             setup={setup}
             ticked={ticked}
             onTickedChange={setTicked}
+            launchDate={launchDate}
+            onLaunchDateChange={setPickedDate}
             onBack={() => setPhase("setup")}
             onRun={run}
           />
         )}
         {phase === "sim" && play && <SimScreen key={play.seed} initial={play} onFinish={finish} />}
         {phase === "report" && play && (
-          <ReportScreen play={play} onAgain={() => run(mode)} onStartOver={() => setPhase("setup")} />
+          <ReportScreen
+            play={play}
+            ticked={ticked}
+            launchDate={launchDate}
+            onAgain={() => run(mode)} onStartOver={() => setPhase("setup")} />
         )}
       </main>
 

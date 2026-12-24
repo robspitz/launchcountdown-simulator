@@ -10,8 +10,9 @@ import {
   type Play,
 } from "@/game/engine";
 import { EVENTS, eventsFor } from "@/game/events";
+import { TASK_DETAILS, buildPlaybook, defaultLaunchDate } from "@/game/playbook";
 import { CLOSING_LINE, ROBS_RULES, buildReport } from "@/game/report";
-import { tasksFor } from "@/game/tasks";
+import { TASKS, tasksFor } from "@/game/tasks";
 import type { Setup } from "@/game/types";
 
 const web3: Setup = { type: "web3", weeks: 6, budget: "modest", audience: "small" };
@@ -180,5 +181,75 @@ describe("report card", () => {
       "Show, don't claim.",
     ]);
     expect(CLOSING_LINE).toBe("Launch day isn't the finish line. It's the starting gun.");
+  });
+});
+
+describe("GTM launch playbook", () => {
+  const book = buildPlaybook(web3, ["contracts", "signoff"], "2027-03-01");
+
+  it("puts launch type, countdown length, launch date and budget band on the cover", () => {
+    expect(book.cover).toEqual({
+      launchType: "Web3 protocol / token",
+      countdown: "6 weeks",
+      launchDate: "1 Mar 2027",
+      budget: "Modest",
+    });
+  });
+
+  it("defaults the launch date to the full countdown from today", () => {
+    expect(defaultLaunchDate("2026-12-24", 6)).toBe("2027-02-04");
+  });
+
+  it("gives every task an owner, a done-when line and a priority", () => {
+    for (const task of TASKS) {
+      const details = TASK_DETAILS[task.id];
+      expect(details, task.id).toBeDefined();
+      expect(["Marketing", "Product", "Founder"]).toContain(details?.owner);
+      expect(details?.doneWhen.length).toBeGreaterThan(10);
+      expect(["Must", "Should"]).toContain(details?.priority);
+    }
+  });
+
+  it("carries the player's ticks, so it doubles as a progress tracker", () => {
+    const tasks = book.weeks.flatMap((week) => week.tasks);
+    expect(tasks.filter((t) => t.done).map((t) => t.id).sort()).toEqual(["contracts", "signoff"]);
+    expect(book.progress).toEqual({ done: 2, total: 13 });
+  });
+
+  it("dates each week back from the launch date, ending on launch day", () => {
+    expect(book.weeks).toHaveLength(6);
+    expect(book.weeks.at(-1)?.dueBy).toBe("1 Mar 2027");
+    expect(book.weeks[0]?.dueBy).toBe("25 Jan 2027");
+  });
+
+  it("tracks three numbers for the launch type", () => {
+    expect(buildPlaybook({ ...web3, type: "saas" }, [], "2027-03-01").numbers.heading).toBe("Activation");
+    expect(buildPlaybook({ ...web3, type: "ai" }, [], "2027-03-01").numbers.heading).toBe("Credibility signals");
+    expect(book.numbers.heading).toBe("Community health");
+    expect(book.numbers.numbers).toHaveLength(3);
+  });
+
+  it("gives each of Rob's rules a line on how to apply it", () => {
+    expect(book.rules.map((r) => r.rule)).toEqual(ROBS_RULES.map((r) => r.rule));
+    const kol = book.rules.find((r) => r.rule === "Contract every KOL.");
+    expect(kol?.apply).toMatch(/deliverables/);
+    expect(kol?.apply).toMatch(/dates/);
+    expect(kol?.apply).toMatch(/payment on proof/);
+  });
+
+  it("draws its red flags from the game's events for that launch type", () => {
+    const ids = book.redFlags.map((f) => f.eventId);
+    expect(ids).toEqual(expect.arrayContaining(["vanishing-kol", "vanity-trap", "not-ready"]));
+    const playable = new Set(eventsFor("web3").map((e) => e.id));
+    for (const id of ids) expect(playable.has(id), id).toBe(true);
+    const saas = buildPlaybook({ ...web3, type: "saas" }, [], "2027-03-01");
+    expect(saas.redFlags.map((f) => f.eventId)).not.toContain("vanishing-kol");
+  });
+
+  it("ends with the closing line and a tagged link to robspitz.com", () => {
+    expect(book.closingLine).toBe("Launch day isn't the finish line. It's the starting gun.");
+    expect(book.cta.heading).toBe("Planning a real launch? Talk to Rob");
+    expect(book.cta.href).toContain("https://robspitz.com/?utm_source=launch-countdown");
+    expect(book.cta.href).toContain("utm_campaign=playbook-pdf");
   });
 });

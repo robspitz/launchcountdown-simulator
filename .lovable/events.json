@@ -33,6 +33,38 @@
         "type": "object"
       }
     },
+    "project.playbook_downloaded": {
+      "event_schema_version": 1,
+      "description": "A visitor downloaded the GTM Launch Playbook PDF, from the plan screen or the report card.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "launch_type": {
+            "type": "string"
+          },
+          "placement": {
+            "type": "string"
+          },
+          "tasks_ticked": {
+            "type": "number"
+          },
+          "weeks": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "placement",
+          "launch_type",
+          "weeks",
+          "tasks_ticked"
+        ],
+        "type": "object"
+      }
+    },
     "project.rob_site_clicked": {
       "event_schema_version": 1,
       "description": "A visitor clicked a link to robspitz.com; completed_play is true when they had finished a full play and were on the report card.",
